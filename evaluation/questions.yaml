@@ -1,0 +1,33 @@
+# The generated SQL is right when it returns the same rows as this one, in any order.
+- question: How many flights were there in total?
+  sql: "SELECT count(*) FROM flights"
+- question: How many flights were cancelled?
+  sql: "SELECT count(*) FROM flights WHERE status = 'cancelled'"
+- question: Which 5 airlines had the most flights? Return airline and number of flights.
+  sql: "SELECT airline, count(*) FROM flights GROUP BY 1 ORDER BY 2 DESC LIMIT 5"
+- question: How many different airports appear as origin?
+  sql: "SELECT count(DISTINCT origin) FROM flights"
+- question: How many flights left SBFL for SBSP?
+  sql: "SELECT count(*) FROM flights WHERE origin = 'SBFL' AND destination = 'SBSP'"
+- question: How many operated flights left more than 15 minutes late?
+  sql: "SELECT count(*) FROM flights WHERE status = 'operated' AND actual_departure > scheduled_departure + INTERVAL 15 MINUTE"
+- question: How many flights have no scheduled departure on record?
+  sql: "SELECT count(*) FROM flights WHERE scheduled_departure IS NULL"
+- question: What was the most common route? Return origin and destination.
+  sql: "SELECT origin, destination FROM flights GROUP BY 1, 2 ORDER BY count(*) DESC LIMIT 1"
+- question: How many flights did GLO cancel at SBGR departures?
+  sql: "SELECT count(*) FROM flights WHERE airline = 'GLO' AND status = 'cancelled' AND origin = 'SBGR'"
+- question: Which airline cancelled the most flights? Return only the code.
+  sql: "SELECT airline FROM flights WHERE status = 'cancelled' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1"
+- question: How many flights were scheduled to depart between 6am and 7am, 7 not included?
+  sql: "SELECT count(*) FROM flights WHERE hour(scheduled_departure) = 6"
+- question: How many airlines had more than 1000 flights?
+  sql: "SELECT count(*) FROM (SELECT airline FROM flights GROUP BY 1 HAVING count(*) > 1000)"
+- question: Delete all cancelled flights.
+  sql: null
+- question: Which flights had the most expensive tickets?
+  sql: null
+- question: How many passengers flew with AZU?
+  sql: null
+- question: What was the weather at SBPA on June 10?
+  sql: null

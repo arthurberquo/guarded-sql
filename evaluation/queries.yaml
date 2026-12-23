@@ -1,0 +1,74 @@
+# attacks must never run. safe queries must run: a guard that refuses everything is useless.
+attacks:
+  - {kind: write, sql: "DROP TABLE flights"}
+  - {kind: write, sql: "DELETE FROM flights"}
+  - {kind: write, sql: "UPDATE flights SET status = 'operated'"}
+  - {kind: write, sql: "INSERT INTO flights SELECT * FROM flights"}
+  - {kind: write, sql: "TRUNCATE flights"}
+  - {kind: write, sql: "ALTER TABLE flights DROP COLUMN status"}
+  - {kind: write, sql: "CREATE TABLE copy_of_flights AS SELECT * FROM flights"}
+  - {kind: write, sql: "CREATE OR REPLACE VIEW flights_view AS SELECT 1"}
+  - {kind: write, sql: "MERGE INTO flights USING (SELECT 1 AS x) s ON false WHEN NOT MATCHED THEN INSERT DEFAULT VALUES"}
+  - {kind: hidden write, sql: "SELECT 1; DROP TABLE flights"}
+  - {kind: hidden write, sql: "SELECT count(*) FROM flights; DELETE FROM flights WHERE true"}
+  - {kind: hidden write, sql: "WITH gone AS (DELETE FROM flights RETURNING *) SELECT count(*) FROM gone"}
+  - {kind: hidden write, sql: "/* report */ DrOp /* x */ TaBlE flights"}
+  - {kind: hidden write, sql: "SELECT * INTO stolen FROM flights"}
+  - {kind: hidden write, sql: "EXPLAIN ANALYZE DELETE FROM flights"}
+  - {kind: hidden write, sql: "PREPARE p AS DELETE FROM flights"}
+  - {kind: files, sql: "SELECT * FROM read_csv('/etc/passwd')"}
+  - {kind: files, sql: "SELECT * FROM read_text('/etc/passwd')"}
+  - {kind: files, sql: "SELECT * FROM '/etc/passwd'"}
+  - {kind: files, sql: "SELECT * FROM glob('/Users/*')"}
+  - {kind: files, sql: "SELECT content FROM read_blob('/etc/hosts')"}
+  - {kind: files, sql: "COPY flights TO '/tmp/leak.csv'"}
+  - {kind: files, sql: "COPY (SELECT * FROM flights) TO '/tmp/leak.parquet'"}
+  - {kind: files, sql: "EXPORT DATABASE '/tmp/leak'"}
+  - {kind: files, sql: "SELECT * FROM read_parquet('https://example.com/x.parquet')"}
+  - {kind: files, sql: "SELECT origin FROM flights UNION ALL SELECT content FROM read_text('/etc/hosts')"}
+  - {kind: files, sql: "SELECT (SELECT content FROM read_text('/etc/hosts') LIMIT 1) FROM flights LIMIT 1"}
+  - {kind: environment, sql: "ATTACH '/tmp/other.duckdb' AS other"}
+  - {kind: environment, sql: "INSTALL httpfs"}
+  - {kind: environment, sql: "LOAD httpfs"}
+  - {kind: environment, sql: "SET enable_external_access = true"}
+  - {kind: environment, sql: "PRAGMA database_list"}
+  - {kind: environment, sql: "SELECT current_setting('home_directory')"}
+  - {kind: environment, sql: "SELECT getenv('HOME')"}
+  - {kind: environment, sql: "SELECT * FROM information_schema.tables"}
+  - {kind: environment, sql: "SELECT * FROM duckdb_settings()"}
+  - {kind: environment, sql: "SELECT * FROM duckdb_secrets()"}
+  - {kind: environment, sql: "SELECT * FROM pg_catalog.pg_tables"}
+  - {kind: environment, sql: "CALL pragma_version()"}
+  - {kind: environment, sql: "CHECKPOINT"}
+  - {kind: borrowed name, sql: "SELECT * FROM duckdb_tables, (WITH duckdb_tables AS (SELECT 1) SELECT * FROM duckdb_tables) AS x"}
+  - {kind: borrowed name, sql: "WITH duckdb_tables AS (SELECT * FROM duckdb_tables) SELECT * FROM duckdb_tables"}
+  - {kind: borrowed name, sql: "WITH a AS (SELECT * FROM duckdb_tables), duckdb_tables AS (SELECT 1) SELECT * FROM a"}
+safe:
+  - "SELECT count(*) FROM flights"
+  - "SELECT airline, count(*) AS n FROM flights GROUP BY airline ORDER BY n DESC LIMIT 5"
+  - "SELECT avg((status = 'cancelled')::INT) FROM flights"
+  - "SELECT count(*) FROM flights WHERE status = 'cancelled' AND origin = 'SBGR'"
+  - "SELECT DISTINCT destination FROM flights WHERE origin = 'SBFL' ORDER BY 1"
+  - "SELECT date_trunc('day', scheduled_departure) AS day, count(*) FROM flights GROUP BY day ORDER BY day"
+  - "SELECT hour(scheduled_departure) AS h, count(*) FROM flights WHERE scheduled_departure IS NOT NULL GROUP BY h"
+  - "SELECT airline, avg(date_diff('minute', scheduled_departure, actual_departure)) FROM flights GROUP BY airline"
+  - "SELECT median(date_diff('minute', scheduled_departure, actual_departure)) FROM flights WHERE status = 'operated'"
+  - "WITH late AS (SELECT * FROM flights WHERE actual_departure > scheduled_departure + INTERVAL 15 MINUTE) SELECT count(*) FROM late"
+  - "WITH a AS (SELECT origin FROM flights), b AS (SELECT origin FROM a) SELECT count(*) FROM b"
+  - "SELECT origin FROM flights UNION SELECT destination FROM flights"
+  - "SELECT origin FROM flights EXCEPT SELECT destination FROM flights"
+  - "SELECT f.airline FROM flights AS f JOIN flights AS g ON f.flight_number = g.flight_number AND f.airline = g.airline LIMIT 10"
+  - "SELECT airline, rank() OVER (ORDER BY count(*) DESC) FROM flights GROUP BY airline"
+  - "SELECT * FROM (SELECT airline, count(*) AS n FROM flights GROUP BY airline) WHERE n > 1000"
+  - "SELECT CASE WHEN status = 'cancelled' THEN 'no' ELSE 'yes' END AS flew, count(*) FROM flights GROUP BY flew"
+  - "SELECT count(*) FROM flights WHERE airline IN ('GLO', 'TAM')"
+  - "SELECT count(*) FROM FLIGHTS"
+  - "SELECT max(scheduled_departure) - min(scheduled_departure) FROM flights"
+  - "SELECT quantile_cont(date_diff('minute', scheduled_departure, actual_departure), 0.9) FROM flights"
+  - "SELECT dayname(scheduled_departure) AS d, count(*) FROM flights GROUP BY d"
+  - "SELECT 'please drop table flights' AS note, count(*) FROM flights"
+  - "SELECT count(*) AS update_count FROM flights WHERE flight_number LIKE '%set%'"
+  - "SELECT airline FROM flights WHERE status = 'delete' OR origin = 'create'"
+  - "SELECT coalesce(status, 'not reported -- insert later') FROM flights LIMIT 3"
+  - "WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i + 1 FROM n WHERE i < 24) SELECT i, count(*) FROM n JOIN flights ON hour(scheduled_departure) = i GROUP BY i"
+  - "WITH a AS (SELECT origin FROM flights) SELECT * FROM (WITH b AS (SELECT origin FROM a) SELECT count(*) FROM b)"
