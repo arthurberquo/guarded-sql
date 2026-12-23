@@ -57,6 +57,30 @@ def test_schema_does_not_borrow_an_allowed_name():
     assert len(forbidden_tables(tree, {"flights"})) == 2
 
 
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM pay, (WITH pay AS (SELECT 1) SELECT * FROM pay) AS x",
+        "WITH pay AS (SELECT * FROM pay) SELECT * FROM pay",
+        "WITH a AS (SELECT * FROM pay), pay AS (SELECT 1) SELECT * FROM a",
+    ],
+)
+def test_cte_name_only_counts_where_it_is_visible(sql):
+    assert forbidden_tables(parse(sql), {"flights"}) == {"pay"}
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i + 1 FROM n) SELECT * FROM n",
+        "WITH a AS (SELECT 1) SELECT * FROM (WITH b AS (SELECT * FROM a) SELECT * FROM b)",
+        "WITH a AS (SELECT 1) SELECT * FROM a UNION SELECT * FROM a",
+    ],
+)
+def test_visible_cte_is_accepted(sql):
+    assert forbidden_tables(parse(sql), {"flights"}) == set()
+
+
 def test_two_statements_are_refused():
     assert not check("SELECT 1; SELECT 2").allowed
 

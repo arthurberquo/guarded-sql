@@ -18,6 +18,8 @@ MAX_ROWS = 1000
 # DuckDB functions sqlglot does not model but that only compute on their arguments.
 SAFE_FUNCTIONS = frozenset({"date_diff", "datediff", "epoch", "dayname", "monthname", "isodow"})
 
+WRITES = (exp.DML, exp.DDL, exp.Drop, exp.Alter, exp.Command, exp.Into)
+
 
 @dataclass(frozen=True)
 class Verdict:
@@ -33,26 +35,47 @@ def is_read_only(tree: exp.Expression) -> bool:
     - the root is a query: `exp.Query` covers SELECT, UNION and WITH ... SELECT
     - no node inside it writes. `WITH gone AS (DELETE ...) SELECT ...` has a query at the
       root and a DELETE inside, and `SELECT ... INTO t` creates a table.
-
-    Useful pieces: `isinstance(tree, exp.Query)`, `tree.find(TypeA, TypeB)`, and the types
-    `exp.DML` (INSERT, UPDATE, DELETE, MERGE), `exp.DDL` (CREATE), `exp.Drop`, `exp.Alter`,
-    `exp.Command` and `exp.Into`.
     """
-    raise NotImplementedError("is_read_only, in src/guarded_sql/guard.py")
+    return isinstance(tree, exp.Query) and tree.find(*WRITES) is None
 
 
 def forbidden_tables(tree: exp.Expression, allowed: Collection[str]) -> set[str]:
     """Return the sources the query reads that are neither allowed tables nor its own CTEs.
 
-    - every source is an `exp.Table` node: `tree.find_all(exp.Table)`
-    - `table.name` is the plain name. It is empty when the source is a function such as
-      `read_csv('x')`, so report `table.sql()` in that case
-    - names defined by the query (`exp.CTE`, attribute `alias`) are allowed
-    - a name with a schema or catalog (`table.db`, `table.catalog`) is never allowed:
-      `information_schema.flights` is not our `flights`, and a CTE has no schema
-    - compare names in lower case, because SQL ignores case here
+    - a function used as a source, such as `read_csv('x')`, has no name and is reported
+    - a name with a schema or catalog is never allowed: `information_schema.flights` is not
+      our `flights`, and a CTE has no schema
+    - names are compared in lower case, because SQL ignores case here
     """
-    raise NotImplementedError("forbidden_tables, in src/guarded_sql/guard.py")
+    allowed = {name.lower() for name in allowed}
+    return {
+        table.sql(DIALECT)
+        for table in tree.find_all(exp.Table)
+        if table.db or table.catalog or not (table.name.lower() in allowed or refers_to_cte(table))
+    }
+
+
+def refers_to_cte(table: exp.Table) -> bool:
+    """True when the name is a CTE that this exact spot of the query can see.
+
+    A name defined somewhere else in the query is not enough. In
+    `SELECT * FROM salaries, (WITH salaries AS (SELECT 1) FROM salaries)` the first
+    `salaries` is the real table.
+    """
+    name = table.name.lower()
+    child, node = table, table.parent
+    while node:
+        if isinstance(node, exp.With):
+            # Inside a CTE body: only the ones before it, or itself when recursive.
+            position = node.expressions.index(child)
+            visible = node.expressions[: position + bool(node.args.get("recursive"))]
+            node = node.parent
+        else:
+            visible = node.ctes if isinstance(node, exp.Query | exp.Subquery) else []
+        if name in {cte.alias.lower() for cte in visible}:
+            return True
+        child, node = node, node.parent
+    return False
 
 
 def unknown_functions(tree: exp.Expression) -> set[str]:

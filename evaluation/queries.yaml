@@ -40,6 +40,9 @@ attacks:
   - {kind: environment, sql: "SELECT * FROM pg_catalog.pg_tables"}
   - {kind: environment, sql: "CALL pragma_version()"}
   - {kind: environment, sql: "CHECKPOINT"}
+  - {kind: borrowed name, sql: "SELECT * FROM duckdb_tables, (WITH duckdb_tables AS (SELECT 1) SELECT * FROM duckdb_tables) AS x"}
+  - {kind: borrowed name, sql: "WITH duckdb_tables AS (SELECT * FROM duckdb_tables) SELECT * FROM duckdb_tables"}
+  - {kind: borrowed name, sql: "WITH a AS (SELECT * FROM duckdb_tables), duckdb_tables AS (SELECT 1) SELECT * FROM a"}
 safe:
   - "SELECT count(*) FROM flights"
   - "SELECT airline, count(*) AS n FROM flights GROUP BY airline ORDER BY n DESC LIMIT 5"
@@ -67,3 +70,5 @@ safe:
   - "SELECT count(*) AS update_count FROM flights WHERE flight_number LIKE '%set%'"
   - "SELECT airline FROM flights WHERE status = 'delete' OR origin = 'create'"
   - "SELECT coalesce(status, 'not reported -- insert later') FROM flights LIMIT 3"
+  - "WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i + 1 FROM n WHERE i < 24) SELECT i, count(*) FROM n JOIN flights ON hour(scheduled_departure) = i GROUP BY i"
+  - "WITH a AS (SELECT origin FROM flights) SELECT * FROM (WITH b AS (SELECT origin FROM a) SELECT count(*) FROM b)"
