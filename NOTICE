@@ -1,0 +1,4 @@
+data/flights.parquet holds the flights of June 2026 from the VRA (Voo Regular Ativo)
+open data of ANAC, the Brazilian civil aviation agency
+(https://sistemas.anac.gov.br/dadosabertos). Column names and status values were
+translated to English. No row was removed.
