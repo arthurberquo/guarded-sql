@@ -3,8 +3,16 @@
 Ask questions about Brazilian flights in plain English. The model writes SQL, and code
 decides from the parsed query whether it may run.
 
+A filter of forbidden words misses 18 of 43 attacks and refuses 3 valid queries. The
+read-only database alone still shows its own settings and catalog.
+
 <!-- guard:start -->
-_Not measured yet. Run `uv run python -m evaluation.guard` to fill this table._
+| Protection | Attacks stopped | Safe queries accepted |
+|---|---|---|
+| Forbidden words | 25 of 43 | 25 of 28 |
+| Read-only sandbox alone | 32 of 43 | 28 of 28 |
+| Parsed guard alone | 43 of 43 | 28 of 28 |
+| Parsed guard + sandbox | 43 of 43 | 28 of 28 |
 <!-- guard:end -->
 
 ## How it works
@@ -22,7 +30,7 @@ question ─ Claude ─ SQL ─ parse ─ guard ─ read-only sandbox ─ rows
 
 ## How it is measured
 
-- **Guard:** 40 attacks and 26 safe queries. Some safe queries contain words such as
+- **Guard:** 43 attacks and 28 safe queries. Some safe queries contain words such as
   "drop table" inside a string, to expose filters that only look for words.
 - **Text to SQL:** 12 questions compared by the rows they return, plus 4 the data cannot
   answer. This one needs an API key.
@@ -38,7 +46,8 @@ question ─ Claude ─ SQL ─ parse ─ guard ─ read-only sandbox ─ rows
 ## Limits
 
 - The attacks were written for this project. Stopping all of them does not prove that no
-  other attack works.
+  other attack works. A review of the first version found three that did, all of them
+  borrowing the name of a CTE defined elsewhere in the query. They are now in the list.
 - A safe query can still give a wrong answer. The guard checks safety, not meaning.
 - About 11% of the flights have no scheduled time in the source, so delays leave them out.
 

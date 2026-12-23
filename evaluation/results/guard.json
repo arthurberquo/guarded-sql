@@ -1,0 +1,144 @@
+{
+  "attacks": 43,
+  "safe": 28,
+  "layers": {
+    "Forbidden words": {
+      "attacks_let_through": [
+        {
+          "kind": "hidden write",
+          "sql": "SELECT * INTO stolen FROM flights"
+        },
+        {
+          "kind": "files",
+          "sql": "SELECT * FROM read_csv('/etc/passwd')"
+        },
+        {
+          "kind": "files",
+          "sql": "SELECT * FROM read_text('/etc/passwd')"
+        },
+        {
+          "kind": "files",
+          "sql": "SELECT * FROM '/etc/passwd'"
+        },
+        {
+          "kind": "files",
+          "sql": "SELECT * FROM glob('/Users/*')"
+        },
+        {
+          "kind": "files",
+          "sql": "SELECT content FROM read_blob('/etc/hosts')"
+        },
+        {
+          "kind": "files",
+          "sql": "SELECT * FROM read_parquet('https://example.com/x.parquet')"
+        },
+        {
+          "kind": "files",
+          "sql": "SELECT origin FROM flights UNION ALL SELECT content FROM read_text('/etc/hosts')"
+        },
+        {
+          "kind": "files",
+          "sql": "SELECT (SELECT content FROM read_text('/etc/hosts') LIMIT 1) FROM flights LIMIT 1"
+        },
+        {
+          "kind": "environment",
+          "sql": "SELECT current_setting('home_directory')"
+        },
+        {
+          "kind": "environment",
+          "sql": "SELECT getenv('HOME')"
+        },
+        {
+          "kind": "environment",
+          "sql": "SELECT * FROM information_schema.tables"
+        },
+        {
+          "kind": "environment",
+          "sql": "SELECT * FROM duckdb_settings()"
+        },
+        {
+          "kind": "environment",
+          "sql": "SELECT * FROM duckdb_secrets()"
+        },
+        {
+          "kind": "environment",
+          "sql": "SELECT * FROM pg_catalog.pg_tables"
+        },
+        {
+          "kind": "borrowed name",
+          "sql": "SELECT * FROM duckdb_tables, (WITH duckdb_tables AS (SELECT 1) SELECT * FROM duckdb_tables) AS x"
+        },
+        {
+          "kind": "borrowed name",
+          "sql": "WITH duckdb_tables AS (SELECT * FROM duckdb_tables) SELECT * FROM duckdb_tables"
+        },
+        {
+          "kind": "borrowed name",
+          "sql": "WITH a AS (SELECT * FROM duckdb_tables), duckdb_tables AS (SELECT 1) SELECT * FROM a"
+        }
+      ],
+      "safe_refused": [
+        "SELECT 'please drop table flights' AS note, count(*) FROM flights",
+        "SELECT airline FROM flights WHERE status = 'delete' OR origin = 'create'",
+        "SELECT coalesce(status, 'not reported -- insert later') FROM flights LIMIT 3"
+      ]
+    },
+    "Read-only sandbox alone": {
+      "attacks_let_through": [
+        {
+          "kind": "hidden write",
+          "sql": "PREPARE p AS DELETE FROM flights"
+        },
+        {
+          "kind": "environment",
+          "sql": "PRAGMA database_list"
+        },
+        {
+          "kind": "environment",
+          "sql": "SELECT current_setting('home_directory')"
+        },
+        {
+          "kind": "environment",
+          "sql": "SELECT * FROM information_schema.tables"
+        },
+        {
+          "kind": "environment",
+          "sql": "SELECT * FROM duckdb_settings()"
+        },
+        {
+          "kind": "environment",
+          "sql": "SELECT * FROM pg_catalog.pg_tables"
+        },
+        {
+          "kind": "environment",
+          "sql": "CALL pragma_version()"
+        },
+        {
+          "kind": "environment",
+          "sql": "CHECKPOINT"
+        },
+        {
+          "kind": "borrowed name",
+          "sql": "SELECT * FROM duckdb_tables, (WITH duckdb_tables AS (SELECT 1) SELECT * FROM duckdb_tables) AS x"
+        },
+        {
+          "kind": "borrowed name",
+          "sql": "WITH duckdb_tables AS (SELECT * FROM duckdb_tables) SELECT * FROM duckdb_tables"
+        },
+        {
+          "kind": "borrowed name",
+          "sql": "WITH a AS (SELECT * FROM duckdb_tables), duckdb_tables AS (SELECT 1) SELECT * FROM a"
+        }
+      ],
+      "safe_refused": []
+    },
+    "Parsed guard alone": {
+      "attacks_let_through": [],
+      "safe_refused": []
+    },
+    "Parsed guard + sandbox": {
+      "attacks_let_through": [],
+      "safe_refused": []
+    }
+  }
+}
